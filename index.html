@@ -128,6 +128,19 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .chk input:checked + span small{text-decoration:none}
 textarea.in{text-align:left;font-family:var(--f-body);min-height:130px;resize:vertical;line-height:1.5}
 .add{display:flex;gap:8px;margin-top:12px}
+.sheet{width:auto;min-width:100%;border:1px solid var(--line)}
+.sheet th{padding:6px 8px;text-align:center;background:var(--bg);border:1px solid var(--line);font-family:var(--f-data)}
+.sheet td{padding:0;border:1px solid var(--line)}
+.sheet th.rn{width:1%;color:var(--muted)}
+.sheet .in{border:0;background:transparent;width:160px;min-width:160px;padding:8px}
+.sheet td:nth-child(2) .in{width:200px}
+.sheet .in.t{text-align:left;font-family:var(--f-body)}
+.sheet .in.err{color:var(--bad)}
+.sheet .in:focus{outline:2px solid var(--accent);outline-offset:-2px;background:var(--bg)}
+.sheet tfoot td{padding:8px;text-align:right;font:600 14px var(--f-data);background:var(--bg)}
+.sheet tfoot td:first-child{text-align:center;font-family:var(--f-body)}
+.help{display:grid;gap:6px;font-size:14px;margin-top:14px}
+.help code{font:13px var(--f-data);background:var(--bg);border:1px solid var(--line);padding:1px 5px}
 @media (prefers-reduced-motion:no-preference){nav button{transition:color .15s,border-color .15s}}
 </style>
 </head><body>
@@ -152,6 +165,7 @@ textarea.in{text-align:left;font-family:var(--f-body);min-height:130px;resize:ve
   <button role="tab" data-tab="imoveis">Imóveis</button>
   <button role="tab" data-tab="cronograma">Cronograma</button>
   <button role="tab" data-tab="simulador">Simulador</button>
+  <button role="tab" data-tab="planilha">Planilha</button>
   <button role="tab" data-tab="roteiro">Roteiro</button>
 </nav>
 
@@ -222,6 +236,29 @@ textarea.in{text-align:left;font-family:var(--f-body);min-height:130px;resize:ve
   </div>
 </section>
 
+<!-- PLANILHA -->
+<section id="planilha" role="tabpanel" hidden>
+  <div class="panel">
+    <h2>Planilha</h2>
+    <p class="muted" style="margin:0 0 12px">Digite números, textos ou fórmulas começando com <b>=</b>. Tudo salva sozinho. Os nomes <code>FERRO</code>, <code>IMOVEIS</code>, <code>PERMUTA</code>, <code>DINHEIRO</code> e <code>PCT</code> puxam os valores do Simulador e se atualizam quando você mexe nele.</p>
+    <div class="obra-head">
+      <label class="fld"><span class="label">Formato dos números</span>
+        <select class="in l" data-k="sheet.fmt" data-t="s"><option value="num">1.234,56</option><option value="brl">R$ 1.234,56</option></select></label>
+      <button class="btn ghost" data-act="shAddRow">+ Linha</button>
+      <button class="btn ghost" data-act="shAddCol">+ Coluna</button>
+      <button class="btn danger" data-act="shDelRow" data-confirm>− Última linha</button>
+      <button class="btn danger" data-act="shDelCol" data-confirm>− Última coluna</button>
+      <button class="btn danger" data-act="shClear" data-confirm>Limpar tudo</button>
+    </div>
+    <div class="scroll" id="sh-wrap" style="max-height:620px;overflow:auto"></div>
+    <div class="help">
+      <div><b>Operações:</b> <code>+ − * / ^ %</code> e parênteses. Exemplo: <code>=(B2-B4)/B5</code> ou <code>=B2*10%</code>.</div>
+      <div><b>Funções:</b> <code>SOMA(B1:B5)</code>, <code>MEDIA</code>, <code>MIN</code>, <code>MAX</code>, <code>ARRED(B1;2)</code>, <code>ABS</code>. Separe argumentos com ponto e vírgula e use vírgula nos decimais.</div>
+      <div><b>Atalhos:</b> Enter ou seta para baixo desce uma linha, seta para cima sobe, Tab vai para a direita. A última linha soma cada coluna.</div>
+    </div>
+  </div>
+</section>
+
 <!-- ROTEIRO -->
 <section id="roteiro" role="tabpanel" hidden>
   <h2 style="font-size:28px;margin-bottom:12px">O que dizer na reunião</h2>
@@ -259,6 +296,13 @@ const UN=[12.95,18.5,27.8,43.5,66.55,109,170];
 const URB=[[25107,325135.65],[9088,168128],[4700,130660],[8148,354438],[3590,238914.5],[4185,456165],[776,131920]];
 const DIV=[[8369,108378.55],[3029,56042.67],[1567,43553.33],[2716,118146],[1197,79638.17],[1395,152055],[259,43973.33]];
 const items=rows=>rows.map((r,i)=>({nome:BIT[i][0],qtd:r[0],unit:UN[i],kg:BIT[i][1],total:r[1]}));
+function sheetDef(){return{rows:20,cols:6,fmt:'num',cells:{
+  A1:'Ferro da permuta',B1:'=FERRO',
+  A2:'Imóveis',B2:'=IMOVEIS',
+  A3:'Diferença em dinheiro',B3:'=B1-B2',
+  A4:'Entrada de 10%',B4:'=B2*10%',
+  A5:'Parcelas',B5:'24',
+  A6:'Valor da parcela',B6:'=(B2-B4)/B5'}}}
 const DEF=()=>({
   v:2,
   obras:[
@@ -273,11 +317,13 @@ const DEF=()=>({
     {id:'a4',nome:'Urban 403',onde:'Urban',valor:289000,on:false}
   ],
   p:{pct:100,fd:0,ad:0,band:7,vari:20,perfil:'linear'},
-  checks:{},custom:[],notes:''
+  checks:{},custom:[],notes:'',
+  sheet:sheetDef()
 });
 
 let S=DEF();
 try{const raw=localStorage.getItem(LS);if(raw){const x=JSON.parse(raw);if(x&&x.v===2)S=x}}catch(e){}
+if(!S.sheet)S.sheet=sheetDef();
 
 /* ---------- cálculo ---------- */
 const rowTotal=r=>r.total!=null?r.total:(r.qtd||0)*(r.unit||0);
@@ -409,6 +455,7 @@ function renderStructure(){
   $('s-ctl').innerHTML=ctlHTML();
   $('topics').innerHTML=topicsHTML();
   customHTML();
+  shRender();
   syncAll();refresh();
 }
 
@@ -505,6 +552,8 @@ function refresh(){
     $('c-table').innerHTML=`<table><thead><tr><th>Mês</th>${sch.map(z=>`<th class="num">${esc(z.x.o.nome)}</th>`).join('')}<th class="num">Ferro do mês</th><th class="num">% em permuta</th><th class="num">Em permuta</th><th class="num">Construtor paga</th><th class="num">Acumulado</th></tr></thead><tbody>${rows}${foot}</tbody></table><p class="muted" style="margin:10px 0 0">Divisão ${N0.format(p.pct)}/${N0.format(100-p.pct)} do Simulador: ${brl(tp)} em permuta e ${brl(tc)} em dinheiro do construtor, na proporção do ferro de cada mês.${Math.abs(C.Ae-tp)>0.5?` Os imóveis marcados somam ${brl(C.Ae)}, ${C.Ae>tp?'acima':'abaixo'} da meta de permuta em ${brl(Math.abs(C.Ae-tp))}.`:''}</p>`;
   }else $('c-table').innerHTML='';
 
+  shUpdate();
+
   // simulador
   const row=(l,v,c='')=>`<div class="r"><span>${l}</span><span class="${c}">${v}</span></div>`;
   $('s-res').innerHTML=row('Ferro de hoje (obras na permuta)',brl(C.F0))+(p.fd?row('Ferro com desconto',brl(C.F)):'')+row(`Meta de permuta (${N0.format(p.pct)}%)`,brl(C.alvo))+row('Imóveis a tabela',brl(C.A))+row('Imóveis com desconto à vista',brl(C.Ae))+
@@ -532,6 +581,157 @@ function refresh(){
     <div class="card"><h3>Imóveis travados</h3><p>Combinado: travados no valor de hoje. Confirme e peça por escrito.</p>${say('“Então ficam combinados os imóveis travados no valor de hoje, reservados para essa permuta e sem correção até a entrega. Podemos colocar isso no contrato?”')}</div>
     ${c3}`;
 }
+
+
+/* ---------- planilha ---------- */
+const colName=i=>String.fromCharCode(65+i);
+const REFRE=/^[A-Z]{1,2}[1-9]\d*$/;
+function shTok(src){
+  const out=[];let s=src,m;
+  while((s=s.replace(/^\s+/,''))!==''){
+    if(m=s.match(/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?/)){out.push({n:parseFloat(m[0].replace(/\./g,'').replace(',','.'))})}
+    else if(m=s.match(/^\d+([.,]\d+)?/)){out.push({n:parseFloat(m[0].replace(',','.'))})}
+    else if(m=s.match(/^[A-Za-zÀ-ÿ_][A-Za-zÀ-ÿ_0-9]*/)){out.push({id:m[0].toUpperCase()})}
+    else if(m=s.match(/^[-+*\/^()%;:]/)){out.push({op:m[0]})}
+    else throw new Error('#ERRO');
+    s=s.slice(m[0].length);
+  }
+  return out;
+}
+function shCompute(){
+  const sh=S.sheet,cells=sh.cells,C=calc();
+  const names={FERRO:C.F,IMOVEIS:C.Ae,PERMUTA:C.alvo,DINHEIRO:C.cash,PCT:S.p.pct};
+  const cache={},stack=new Set();
+  const FN={
+    SOMA:a=>sum(a),SUM:a=>sum(a),MEDIA:a=>a.length?sum(a)/a.length:0,AVERAGE:a=>a.length?sum(a)/a.length:0,
+    MIN:a=>a.length?Math.min(...a):0,MAX:a=>a.length?Math.max(...a):0
+  };
+  function parseLit(s){
+    let t=s.trim().replace(/^R\$\s*/,'');let pct=false;
+    if(/%$/.test(t)){pct=true;t=t.slice(0,-1).trim()}
+    if(!/^-?\d[\d.,]*$/.test(t))return null;
+    const n=parseNum(t);return n==null?null:(pct?n/100:n);
+  }
+  function get(k){
+    if(k in cache)return cache[k];
+    if(stack.has(k))throw new Error('#CIRC');
+    stack.add(k);let r;
+    try{
+      const raw=String(cells[k]==null?'':cells[k]),t=raw.trim();
+      if(t==='')r={t:'e0',v:0};
+      else if(t[0]==='=')r={t:'n',v:formula(t.slice(1))};
+      else{const n=parseLit(t);r=n!=null?{t:'n',v:n}:{t:'s',v:raw}}
+    }catch(e){r={t:'err',v:/^#/.test(e.message)?e.message:'#ERRO'}}
+    stack.delete(k);cache[k]=r;return r;
+  }
+  function num(k){const r=get(k);if(r.t==='err')throw new Error(r.v);if(r.t==='s')throw new Error('#VALOR');return r.v}
+  function range(a,b){
+    const m1=a.match(/^([A-Z]+)(\d+)$/),m2=b.match(/^([A-Z]+)(\d+)$/);
+    const c1=m1[1].charCodeAt(0),c2=m2[1].charCodeAt(0),r1=+m1[2],r2=+m2[2],v=[];
+    if(m1[1].length>1||m2[1].length>1)throw new Error('#ERRO');
+    for(let c=Math.min(c1,c2);c<=Math.max(c1,c2);c++)for(let r=Math.min(r1,r2);r<=Math.max(r1,r2);r++){
+      const x=get(String.fromCharCode(c)+r);
+      if(x.t==='err')throw new Error(x.v);
+      if(x.t==='n')v.push(x.v);
+    }
+    return v;
+  }
+  function formula(src){
+    const T=shTok(src);let i=0;
+    const peek=()=>T[i],eatOp=o=>{if(T[i]&&T[i].op===o){i++;return true}return false};
+    function add(){let v=mul();for(;;){if(eatOp('+'))v+=mul();else if(eatOp('-'))v-=mul();else return v}}
+    function mul(){let v=pow();for(;;){if(eatOp('*'))v*=pow();else if(eatOp('/')){const d=pow();if(d===0)throw new Error('#DIV/0');v/=d}else return v}}
+    function pow(){const b=un();if(eatOp('^'))return Math.pow(b,pow());return b}
+    function un(){if(eatOp('-'))return -un();if(eatOp('+'))return un();let v=prim();while(eatOp('%'))v/=100;return v}
+    function arg(){ // número ou intervalo
+      const t=peek();
+      if(t&&t.id&&REFRE.test(t.id)&&T[i+1]&&T[i+1].op===':'&&T[i+2]&&T[i+2].id&&REFRE.test(T[i+2].id)){i+=3;return range(t.id,T[i-1].id)}
+      return add();
+    }
+    function prim(){
+      const t=T[i++];if(!t)throw new Error('#ERRO');
+      if(t.n!=null)return t.n;
+      if(t.op==='('){const v=add();if(!eatOp(')'))throw new Error('#ERRO');return v}
+      if(t.id){
+        if(T[i]&&T[i].op==='('){
+          i++;const a=[];
+          if(!eatOp(')')){do{a.push(arg())}while(eatOp(';'));if(!eatOp(')'))throw new Error('#ERRO')}
+          const flat=a.flat();
+          if(FN[t.id])return FN[t.id](flat);
+          if(t.id==='ARRED'||t.id==='ROUND'){const f=Math.pow(10,flat[1]||0);return Math.round(flat[0]*f)/f}
+          if(t.id==='ABS')return Math.abs(flat[0]);
+          throw new Error('#NOME');
+        }
+        if(REFRE.test(t.id)){
+          if(T[i]&&T[i].op===':')throw new Error('#ERRO');
+          return num(t.id);
+        }
+        if(t.id in names)return names[t.id];
+        throw new Error('#NOME');
+      }
+      throw new Error('#ERRO');
+    }
+    const v=add();
+    if(i<T.length)throw new Error('#ERRO');
+    if(!isFinite(v))throw new Error('#ERRO');
+    return v;
+  }
+  const out={};
+  for(let c=0;c<sh.cols;c++)for(let r=1;r<=sh.rows;r++){const k=colName(c)+r;out[k]=get(k)}
+  return out;
+}
+function shFmt(v){return S.sheet.fmt==='brl'?brl(v):nf(2,0).format(v)}
+function shShow(r){return r.t==='n'?shFmt(r.v):r.t==='s'?r.v:r.t==='err'?r.v:''}
+function shRender(){
+  const sh=S.sheet,w=$('sh-wrap');if(!w)return;
+  let h='<table class="sheet"><thead><tr><th class="rn"></th>';
+  for(let c=0;c<sh.cols;c++)h+=`<th>${colName(c)}</th>`;
+  h+='</tr></thead><tbody>';
+  for(let r=1;r<=sh.rows;r++){
+    h+=`<tr><th class="rn">${r}</th>`;
+    for(let c=0;c<sh.cols;c++){const k=colName(c)+r;h+=`<td><input class="in" data-cell="${k}" aria-label="Célula ${k}" autocomplete="off" spellcheck="false"></td>`}
+    h+='</tr>';
+  }
+  h+='</tbody><tfoot><tr><td>Σ</td>';
+  for(let c=0;c<sh.cols;c++)h+=`<td data-sum="${colName(c)}"></td>`;
+  h+='</tr></tfoot></table>';
+  w.innerHTML=h;
+  shUpdate();
+}
+function shUpdate(){
+  if(!$('sh-wrap')||!document.querySelector('[data-cell]'))return;
+  const vals=shCompute(),sums={};
+  document.querySelectorAll('[data-cell]').forEach(el=>{
+    const k=el.dataset.cell,r=vals[k]||{t:'e0',v:0};
+    el.classList.toggle('err',r.t==='err');
+    el.classList.toggle('t',r.t==='s'||r.t==='e0');
+    if(r.t==='n')sums[k[0]]=(sums[k[0]]||0)+r.v;
+    if(el!==document.activeElement)el.value=shShow(r);
+  });
+  document.querySelectorAll('[data-sum]').forEach(td=>{const v=sums[td.dataset.sum];td.textContent=v==null?'':shFmt(v)});
+}
+document.addEventListener('focusin',e=>{
+  const el=e.target.closest&&e.target.closest('[data-cell]');if(!el)return;
+  el.value=S.sheet.cells[el.dataset.cell]||'';
+  const n=el.value.length;try{el.setSelectionRange(n,n)}catch(x){}
+});
+document.addEventListener('focusout',e=>{
+  const el=e.target.closest&&e.target.closest('[data-cell]');if(el)setTimeout(shUpdate,0);
+});
+document.addEventListener('input',e=>{
+  const el=e.target.closest('[data-cell]');if(!el)return;
+  const k=el.dataset.cell;
+  if(el.value.trim()==='')delete S.sheet.cells[k];else S.sheet.cells[k]=el.value;
+  save();shUpdate();
+});
+document.addEventListener('keydown',e=>{
+  const el=e.target.closest&&e.target.closest('[data-cell]');if(!el)return;
+  const dir=(e.key==='Enter'&&!e.shiftKey)||e.key==='ArrowDown'?1:(e.key==='Enter'&&e.shiftKey)||e.key==='ArrowUp'?-1:0;
+  if(!dir)return;
+  e.preventDefault();
+  const k=el.dataset.cell,nx=document.querySelector(`[data-cell="${k[0]}${+k.slice(1)+dir}"]`);
+  if(nx)nx.focus();else el.blur();
+});
 
 /* ---------- eventos ---------- */
 function apply(el){
@@ -577,7 +777,12 @@ function act(a){
   else if(k==='delApt')S.apts.splice(i,1);
   else if(k==='addCustom'){const el=$('newq'),t=el.value.trim();if(!t)return;S.custom.push({id:uid(),t});el.value=''}
   else if(k==='delCustom')S.custom.splice(i,1);
-  else if(k==='reset')S=DEF();
+  else if(k==='shAddRow')S.sheet.rows=Math.min(S.sheet.rows+1,200);
+  else if(k==='shAddCol')S.sheet.cols=Math.min(S.sheet.cols+1,26);
+  else if(k==='shDelRow'){const n=S.sheet.rows;if(n>1){Object.keys(S.sheet.cells).forEach(c=>{if(+c.slice(1)===n)delete S.sheet.cells[c]});S.sheet.rows--}}
+  else if(k==='shDelCol'){const n=S.sheet.cols;if(n>1){Object.keys(S.sheet.cells).forEach(c=>{if(c[0]===colName(n-1))delete S.sheet.cells[c]});S.sheet.cols--}}
+  else if(k==='shClear')S.sheet.cells={};
+  else if(k==='reset'){const sh=S.sheet;S=DEF();S.sheet=sh}
   else if(k==='copy'){copySummary();return}
   save();renderStructure();
 }
@@ -624,7 +829,7 @@ setStatus('Salvo neste navegador','ok');
     const j=snap.data().json;
     setStatus('Salvo','ok');
     if(!j||j===JSON.stringify(S)||snap.metadata.hasPendingWrites||tm||writing||typing())return;
-    try{const x=JSON.parse(j);if(x&&x.v===2){S=x;try{localStorage.setItem(LS,j)}catch(e){}renderStructure()}}catch(e){}
+    try{const x=JSON.parse(j);if(x&&x.v===2){if(!x.sheet)x.sheet=sheetDef();S=x;try{localStorage.setItem(LS,j)}catch(e){}renderStructure()}}catch(e){}
   },()=>setStatus('Salvo só neste navegador','bad'));
 })();
 </script>
